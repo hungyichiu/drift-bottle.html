@@ -4,7 +4,7 @@
 // Incrementing CACHE_VERSION will kick off the install event and force
 // previously cached resources to be updated from the network.
 /** @type {string} */
-const CACHE_VERSION = '1795819554|3072706';
+const CACHE_VERSION = '1795823448|6263389';
 /** @type {string} */
 const CACHE_PREFIX = '漂流瓶-sw-cache-';
 const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
