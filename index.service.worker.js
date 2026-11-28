@@ -4,7 +4,7 @@
 // Incrementing CACHE_VERSION will kick off the install event and force
 // previously cached resources to be updated from the network.
 /** @type {string} */
-const CACHE_VERSION = '1795902861|4934096';
+const CACHE_VERSION = '1795904799|5880872';
 /** @type {string} */
 const CACHE_PREFIX = '漂流瓶-sw-cache-';
 const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
@@ -118,6 +118,7 @@ self.addEventListener(
 				const cache = await caches.open(CACHE_NAME);
 				if (isNavigate) {
 					// Check if we have full cache during HTML page request.
+					/** @type {Response[]} */
 					const wasmCache = await caches.open(WASM_CACHE_NAME);
 					/** @type {Response[]} */
 					const fullCache = await Promise.all(FULL_CACHE.map((name) => cache.match(name)).concat([wasmCache.match('index.wasm')]));
@@ -176,3 +177,4 @@ self.addEventListener('message', (event) => {
 		}
 	});
 });
+
