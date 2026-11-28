@@ -4,10 +4,11 @@
 // Incrementing CACHE_VERSION will kick off the install event and force
 // previously cached resources to be updated from the network.
 /** @type {string} */
-const CACHE_VERSION = '1795868823|5914364';
+const CACHE_VERSION = '1795870602|5632816';
 /** @type {string} */
 const CACHE_PREFIX = '漂流瓶-sw-cache-';
 const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
+const WASM_CACHE_NAME = '漂流瓶-wasm-4.7.2';
 /** @type {string} */
 const OFFLINE_URL = 'index.offline.html';
 /** @type {boolean} */
@@ -17,7 +18,7 @@ const ENSURE_CROSSORIGIN_ISOLATION_HEADERS = false;
 const CACHED_FILES = ["index.html","index.js","index.offline.html","index.icon.png","index.apple-touch-icon.png","index.audio.worklet.js","index.audio.position.worklet.js"];
 // Files that we might not want the user to preload, and will only be cached on first load.
 /** @type {string[]} */
-const CACHEABLE_FILES = ["index.wasm","index.pck"];
+const CACHEABLE_FILES = ["index.pck"];
 const FULL_CACHE = CACHED_FILES.concat(CACHEABLE_FILES);
 
 self.addEventListener('install', (event) => {
@@ -99,6 +100,17 @@ self.addEventListener(
 		const referrer = event.request.referrer || '';
 		const base = referrer.slice(0, referrer.lastIndexOf('/') + 1);
 		const local = url.startsWith(base) ? url.replace(base, '') : '';
+		if (local === 'index.wasm') {
+			event.respondWith((async () => {
+				const wasmCache = await caches.open(WASM_CACHE_NAME);
+				let cachedWasm = await wasmCache.match(event.request);
+				if (cachedWasm != null) {
+					return ENSURE_CROSSORIGIN_ISOLATION_HEADERS ? ensureCrossOriginIsolationHeaders(cachedWasm) : cachedWasm;
+				}
+				return fetchAndCache(event, wasmCache, true);
+			})());
+			return;
+		}
 		const isCacheable = FULL_CACHE.some((v) => v === local) || (base === referrer && base.endsWith(CACHED_FILES[0]));
 		if (isNavigate || isCacheable) {
 			event.respondWith((async () => {
@@ -106,8 +118,11 @@ self.addEventListener(
 				const cache = await caches.open(CACHE_NAME);
 				if (isNavigate) {
 					// Check if we have full cache during HTML page request.
+					const wasmCache = await caches.open(WASM_CACHE_NAME);
 					/** @type {Response[]} */
-					const fullCache = await Promise.all(FULL_CACHE.map((name) => cache.match(name)));
+					const fullCache = await Promise.all(
+						FULL_CACHE.map((name) => cache.match(name)).concat([wasmCache.match('index.wasm')])
+					);
 					const missing = fullCache.some((v) => v === undefined);
 					if (missing) {
 						try {
