@@ -4,10 +4,11 @@
 // Incrementing CACHE_VERSION will kick off the install event and force
 // previously cached resources to be updated from the network.
 /** @type {string} */
-const CACHE_VERSION = '1796203915|12041751';
+const CACHE_VERSION = '1796539671|9663740';
 /** @type {string} */
 const CACHE_PREFIX = '漂流瓶-sw-cache-';
 const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
+const WASM_CACHE_NAME = '漂流瓶-wasm-4.7.2';
 /** @type {string} */
 const OFFLINE_URL = 'index.offline.html';
 /** @type {boolean} */
@@ -27,8 +28,8 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
 	event.waitUntil(caches.keys().then(
 		function (keys) {
-			// Remove old caches.
-			return Promise.all(keys.filter((key) => key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME).map((key) => caches.delete(key)));
+			// Remove old caches (keep permanent WASM_CACHE_NAME across content updates).
+			return Promise.all(keys.filter((key) => key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME && key !== WASM_CACHE_NAME).map((key) => caches.delete(key)));
 		}
 	).then(function () {
 		// Enable navigation preload if available.
@@ -102,12 +103,13 @@ self.addEventListener(
 		const isCacheable = FULL_CACHE.some((v) => v === local) || (base === referrer && base.endsWith(CACHED_FILES[0]));
 		if (isNavigate || isCacheable) {
 			event.respondWith((async () => {
-				// Try to use cache first
-				const cache = await caches.open(CACHE_NAME);
+				// Try to use cache first (keep index.wasm in permanent engine cache bucket)
+				const cache = await caches.open(local === 'index.wasm' ? WASM_CACHE_NAME : CACHE_NAME);
 				if (isNavigate) {
 					// Check if we have full cache during HTML page request.
 					/** @type {Response[]} */
-					const fullCache = await Promise.all(FULL_CACHE.map((name) => cache.match(name)));
+					const wasmCache = await caches.open(WASM_CACHE_NAME);
+					const fullCache = await Promise.all(FULL_CACHE.map((name) => (name === 'index.wasm' ? wasmCache : cache).match(name)));
 					const missing = fullCache.some((v) => v === undefined);
 					if (missing) {
 						try {
