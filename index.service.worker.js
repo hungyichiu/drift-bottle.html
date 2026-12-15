@@ -8,6 +8,9 @@ const CACHE_VERSION = '1797325781|13589268';
 /** @type {string} */
 const CACHE_PREFIX = '漂流瓶-sw-cache-';
 const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
+// Godot 4.7.2 引擎本體（index.wasm，約 36～38 MB）隨引擎版本固定，獨立存成永久快取桶，
+// 避免每次更新遊戲內容（CACHE_VERSION 變動）時連同引擎一起刪掉重抓。
+const WASM_CACHE_NAME = '漂流瓶-wasm-4.7.2';
 /** @type {string} */
 const OFFLINE_URL = 'index.offline.html';
 /** @type {boolean} */
@@ -27,8 +30,8 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
 	event.waitUntil(caches.keys().then(
 		function (keys) {
-			// Remove old caches.
-			return Promise.all(keys.filter((key) => key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME).map((key) => caches.delete(key)));
+			// Remove old caches (保留引擎專屬快取桶 WASM_CACHE_NAME).
+			return Promise.all(keys.filter((key) => key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME && key !== WASM_CACHE_NAME).map((key) => caches.delete(key)));
 		}
 	).then(function () {
 		// Enable navigation preload if available.
@@ -103,11 +106,13 @@ self.addEventListener(
 		if (isNavigate || isCacheable) {
 			event.respondWith((async () => {
 				// Try to use cache first
-				const cache = await caches.open(CACHE_NAME);
+				const isWasm = local === 'index.wasm';
+				const cache = await caches.open(isWasm ? WASM_CACHE_NAME : CACHE_NAME);
 				if (isNavigate) {
 					// Check if we have full cache during HTML page request.
+					const wasmCache = await caches.open(WASM_CACHE_NAME);
 					/** @type {Response[]} */
-					const fullCache = await Promise.all(FULL_CACHE.map((name) => cache.match(name)));
+					const fullCache = await Promise.all(FULL_CACHE.map((name) => (name === 'index.wasm' ? wasmCache.match(name) : cache.match(name))));
 					const missing = fullCache.some((v) => v === undefined);
 					if (missing) {
 						try {
